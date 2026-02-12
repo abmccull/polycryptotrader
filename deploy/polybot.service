@@ -1,0 +1,24 @@
+[Unit]
+Description=Polybot 15-min Crypto Prediction Market Trader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=polybot
+WorkingDirectory=/opt/polybot
+EnvironmentFile=/opt/polybot/.env
+ExecStart=/opt/polybot/.venv/bin/python -m polybot --config config/settings.yaml
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/polybot/data /opt/polybot/logs
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

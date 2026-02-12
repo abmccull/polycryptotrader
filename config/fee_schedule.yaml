@@ -1,0 +1,19 @@
+# Polymarket dynamic fee curve for 15-minute crypto markets
+# Fee formula: taker_fee(p) = p * (1-p) * fee_rate
+# This is parabolic: peaks at p=0.50, zero at p=0 and p=1
+
+fee_rate: 0.0625  # 6.25% base rate -> peak taker fee of 1.5625% at p=0.50
+
+# Maker rebate (negative fee = you get paid for providing liquidity)
+maker_rebate_rate: 0.001  # 0.1% rebate on maker fills
+
+# Fee examples at various price points:
+# p=0.10: 0.10 * 0.90 * 0.0625 = 0.5625%
+# p=0.20: 0.20 * 0.80 * 0.0625 = 1.00%
+# p=0.30: 0.30 * 0.70 * 0.0625 = 1.3125%
+# p=0.40: 0.40 * 0.60 * 0.0625 = 1.50%
+# p=0.50: 0.50 * 0.50 * 0.0625 = 1.5625% (maximum)
+# p=0.60: same as 0.40
+# p=0.70: same as 0.30
+# p=0.80: same as 0.20
+# p=0.90: same as 0.10

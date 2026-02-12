@@ -1,0 +1,71 @@
+# Polybot configuration - all tunable parameters (non-secret)
+# Secrets go in .env
+
+mode: paper  # paper | live
+
+timing:
+  main_loop_ms: 100          # Core trading loop interval
+  market_scan_s: 60          # Scan for new 15-min markets
+  garch_refit_s: 300         # Re-estimate GARCH volatility
+  heartbeat_s: 30            # Health status logging
+  redemption_s: 60           # Check for settled positions
+  tick_persist_s: 10         # Flush tick buffer to DB
+
+sizing:
+  kelly_fraction: 0.25       # Quarter-Kelly
+  min_bet: 5.0               # Minimum order in USDC
+  max_bet: 200.0             # Maximum order in USDC
+  liquidity_cap: 0.60        # Never take >60% of visible depth
+
+risk:
+  max_drawdown_pct: 0.25     # Kill switch at 25% drawdown from peak
+  max_single_market_pct: 0.15  # Max 15% of bankroll per market
+  max_total_deployed_pct: 0.50 # Max 50% of bankroll deployed
+  consecutive_loss_limit: 5    # Circuit breaker after N consecutive losses
+  circuit_breaker_minutes: 30  # Pause duration after circuit breaker
+  data_latency_max_ms: 500     # Kill switch if data >500ms stale
+  settlement_buffer_s: 15      # Stop trading N seconds before resolution
+
+strategy:
+  min_ev: 0.02               # Minimum expected value to trade
+  strategies_enabled:
+    - threshold
+    - relative_value
+    - vol_regime
+    - latency_edge
+
+volatility:
+  garch_window: 500          # Number of 1-min returns for GARCH fit
+  vol_floor: 0.005           # Minimum annualized volatility
+  vol_regime_multiplier: 1.5 # Buy wings when sigma > 1.5x trailing
+
+exits:
+  enabled: true
+  house_money_threshold: 2.0       # Trigger at 100% gain (price / entry >= 2.0)
+  take_profit_threshold: 1.5       # Trigger at 50% gain
+  take_profit_pct: 0.50            # Sell 50% of position
+  breakeven_arm_threshold: 1.25    # Arm break-even stop at 25% gain
+  trailing_stop_pct: 0.15          # Normal trailing stop: 15% from HWM
+  trailing_stop_late_pct: 0.08     # Last 5 min trailing stop: 8% from HWM
+  late_regime_seconds: 300         # When to tighten trailing stop
+  urgency_exit_seconds: 120        # Time-based exit if in uncertain zone
+  urgency_zone_low: 0.30           # Lower bound of uncertain zone
+  urgency_zone_high: 0.70          # Upper bound of uncertain zone
+  deep_itm_threshold: 0.85         # Don't sell if price above this near expiry
+  exit_retry_wait_s: 5             # Wait before retrying a GTC sell
+
+polymarket:
+  clob_host: "https://clob.polymarket.com"
+  gamma_host: "https://gamma-api.polymarket.com"
+  ws_market: "wss://ws-subscriptions-clob.polymarket.com/ws/market"
+  ws_user: "wss://ws-subscriptions-clob.polymarket.com/ws/user"
+  chain_id: 137
+
+binance:
+  ws_url: "wss://stream.binance.com:9443/ws"
+  symbols:
+    - btcusdt
+    - ethusdt
+
+database:
+  path: "polybot.db"
