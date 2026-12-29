@@ -92,7 +92,7 @@ class DecisionEngine:
                 )
                 continue
 
-        logger.info(
+        logger.debug(
             "signals_collected",
             total_signals=len(all_signals),
             num_strategies=len(self.strategies),
@@ -101,7 +101,7 @@ class DecisionEngine:
         # Step 2: Deduplicate by token_id (keep highest EV)
         deduped_signals = self._deduplicate_signals(all_signals)
 
-        logger.info(
+        logger.debug(
             "signals_deduplicated",
             original_count=len(all_signals),
             deduped_count=len(deduped_signals),
@@ -112,7 +112,7 @@ class DecisionEngine:
             signal for signal in deduped_signals if signal.ev >= self.min_ev
         ]
 
-        logger.info(
+        logger.debug(
             "signals_filtered",
             deduped_count=len(deduped_signals),
             filtered_count=len(filtered_signals),
@@ -126,7 +126,7 @@ class DecisionEngine:
             reverse=True,
         )
 
-        logger.info(
+        logger.debug(
             "decision_cycle_complete",
             final_signal_count=len(ranked_signals),
             top_ev=ranked_signals[0].ev if ranked_signals else None,

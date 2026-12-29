@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from polybot.config import Settings
 from polybot.utils.logging import get_logger
@@ -25,7 +24,7 @@ class Portfolio:
     def __init__(
         self,
         settings: Settings,
-        db_manager: DatabaseManager | None = None,
+        db_manager: object | None = None,
     ) -> None:
         """
         Initialize portfolio tracker.
@@ -261,7 +260,7 @@ class Portfolio:
 
     def activate_circuit_breaker(self) -> None:
         """Activate circuit breaker for configured duration."""
-        self.circuit_breaker_until = datetime.utcnow() + timedelta(
+        self.circuit_breaker_until = datetime.now(UTC).replace(tzinfo=None) + timedelta(
             minutes=self.circuit_breaker_minutes
         )
 
@@ -277,7 +276,7 @@ class Portfolio:
         if self.circuit_breaker_until is None:
             return False
 
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
         if now >= self.circuit_breaker_until:
             logger.info(
                 "circuit_breaker_expired",

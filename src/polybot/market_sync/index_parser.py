@@ -1,7 +1,6 @@
 """Parser utilities for UMA ancillary data and market questions."""
 
 import re
-from typing import Optional
 
 from polybot.utils.logging import get_logger
 
@@ -46,7 +45,7 @@ def parse_settlement_source(ancillary_data: str) -> str:
     return "binance"
 
 
-def parse_strike(question: str) -> Optional[float]:
+def parse_strike(question: str) -> float | None:
     """
     Extract strike price from market question string.
 
@@ -115,7 +114,7 @@ def parse_strike(question: str) -> Optional[float]:
     return None
 
 
-def parse_symbol(question: str) -> Optional[str]:
+def parse_symbol(question: str) -> str | None:
     """
     Extract crypto symbol from market question string.
 
@@ -196,7 +195,7 @@ def parse_symbol(question: str) -> Optional[str]:
     return None
 
 
-def parse_direction(question: str) -> Optional[str]:
+def parse_direction(question: str) -> str | None:
     """
     Extract market direction (above/below) from question.
 

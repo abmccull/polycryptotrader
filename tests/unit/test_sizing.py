@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from polybot.strategy.base import BookSnapshot
 from polybot.strategy.sizing import (
     calculate_visible_depth,
     clamp_size,
@@ -244,12 +245,16 @@ class TestClampSize:
         assert size == 36.0
 
 
-class MockBookSnapshot:
-    """Mock BookSnapshot for testing."""
-
-    def __init__(self, bids: list, asks: list):
-        self.bids = bids
-        self.asks = asks
+def _book(bids: list[tuple[float, float]], asks: list[tuple[float, float]]) -> BookSnapshot:
+    best_bid = bids[0][0] if bids else 0.0
+    best_ask = asks[0][0] if asks else 1.0
+    return BookSnapshot(
+        bids=bids,
+        asks=asks,
+        best_bid=best_bid,
+        best_ask=best_ask,
+        timestamp=0.0,
+    )
 
 
 class TestCalculateVisibleDepth:
@@ -257,7 +262,7 @@ class TestCalculateVisibleDepth:
 
     def test_depth_buy_side(self) -> None:
         """Test depth calculation for buy orders (uses asks)."""
-        book = MockBookSnapshot(
+        book = _book(
             bids=[(0.45, 100), (0.44, 200)],
             asks=[(0.50, 100), (0.51, 150)],  # 50 + 76.5 = 126.5
         )
@@ -268,7 +273,7 @@ class TestCalculateVisibleDepth:
 
     def test_depth_sell_side(self) -> None:
         """Test depth calculation for sell orders (uses bids)."""
-        book = MockBookSnapshot(
+        book = _book(
             bids=[(0.45, 100), (0.44, 200)],  # 45 + 88 = 133
             asks=[(0.50, 100), (0.51, 150)],
         )
@@ -279,7 +284,7 @@ class TestCalculateVisibleDepth:
 
     def test_depth_empty_book(self) -> None:
         """Test depth with empty order book."""
-        book = MockBookSnapshot(bids=[], asks=[])
+        book = _book(bids=[], asks=[])
 
         depth = calculate_visible_depth(book, "BUY_YES")
 
@@ -287,7 +292,7 @@ class TestCalculateVisibleDepth:
 
     def test_depth_single_level(self) -> None:
         """Test depth with single order book level."""
-        book = MockBookSnapshot(
+        book = _book(
             bids=[(0.45, 100)],
             asks=[(0.50, 50)],  # 0.50 * 50 = 25
         )

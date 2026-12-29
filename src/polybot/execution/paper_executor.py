@@ -56,7 +56,7 @@ class PaperExecutor:
         """
         order_id = f"PAPER-{uuid.uuid4().hex[:8]}"
         cost = price * size
-        fee = cost * self.settings.fees.fee_rate
+        fee = price * (1.0 - price) * self.settings.fees.fee_rate * size
 
         log.info(
             "paper_buy_executed",
@@ -112,7 +112,7 @@ class PaperExecutor:
         """
         order_id = f"PAPER-{uuid.uuid4().hex[:8]}"
         proceeds = price * size
-        fee = proceeds * self.settings.fees.fee_rate
+        fee = price * (1.0 - price) * self.settings.fees.fee_rate * size
         net_proceeds = proceeds - fee
 
         log.info(

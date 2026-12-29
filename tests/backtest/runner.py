@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from polybot.config import Settings
-from polybot.models.probability import ProbabilityEngine
 from polybot.models.fee_calculator import FeeCalculator
 from polybot.models.garch import GarchEstimator
+from polybot.models.probability import ProbabilityEngine
 from polybot.utils.logging import get_logger
 
 log = get_logger("backtest.runner")
@@ -79,7 +79,7 @@ class BacktestRunner:
             vol_floor=settings.volatility.vol_floor,
         )
 
-    async def run(self, ticks: list[dict]) -> BacktestResults:
+    async def run(self, ticks: list[dict[str, object]]) -> BacktestResults:
         """Run backtest over historical ticks.
 
         Each tick: {symbol, price, timestamp_ms, book_yes_ask, book_yes_bid, strike, window_start}
@@ -94,9 +94,9 @@ class BacktestRunner:
         prev_price: dict[str, float] = {}
 
         for tick in ticks:
-            symbol = tick["symbol"]
-            price = tick["price"]
-            ts_ms = tick["timestamp_ms"]
+            symbol = str(tick["symbol"])
+            price = float(str(tick["price"]))
+            ts_ms = int(float(str(tick["timestamp_ms"])))
 
             # Compute returns for GARCH
             if symbol in prev_price and prev_price[symbol] > 0:
@@ -114,8 +114,8 @@ class BacktestRunner:
             if "book_yes_ask" not in tick or tick["book_yes_ask"] is None:
                 continue
 
-            strike = tick.get("strike", 0)
-            window_start = tick.get("window_start", 0)
+            strike = float(str(tick.get("strike", 0) or 0))
+            window_start = int(float(str(tick.get("window_start", 0) or 0)))
             if strike <= 0 or window_start <= 0:
                 continue
 
@@ -128,7 +128,7 @@ class BacktestRunner:
                 price, strike, sigma, seconds_left
             )
 
-            market_ask = tick["book_yes_ask"]
+            market_ask = float(tick["book_yes_ask"])  # type: ignore[arg-type]
             fee = self.fee_calc.taker_fee(market_ask)
             ev = pi_true - market_ask - fee
 

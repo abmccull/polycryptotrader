@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 import pytest
 
@@ -85,7 +83,7 @@ class TestGarchEstimator:
 
     def test_fit_with_empty_data(self, estimator):
         """Test fit with empty returns list."""
-        returns = []
+        returns: list[float] = []
 
         sigma = estimator.fit(returns)
 

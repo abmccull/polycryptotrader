@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from polybot.tests.backtest.runner import BacktestResults
+from tests.backtest.runner import BacktestResults
 
 
 def brier_score(results: BacktestResults) -> float:
@@ -18,9 +18,9 @@ def brier_score(results: BacktestResults) -> float:
     return total / len(trades_with_probs)
 
 
-def strategy_breakdown(results: BacktestResults) -> dict[str, dict]:
+def strategy_breakdown(results: BacktestResults) -> dict[str, dict[str, float | int]]:
     """P&L and win rate broken down by strategy."""
-    breakdown: dict[str, dict] = {}
+    breakdown: dict[str, dict[str, float | int]] = {}
     for t in results.trades:
         s = t.strategy
         if s not in breakdown:
@@ -48,11 +48,11 @@ def generate_report(results: BacktestResults) -> str:
         f"Wins:            {results.win_count}",
         f"Losses:          {results.loss_count}",
         f"Win Rate:        {results.win_rate:.1%}",
-        f"",
+        "",
         f"Total P&L:       ${results.total_pnl:,.2f}",
         f"Total Fees:      ${results.total_fees:,.2f}",
         f"Net P&L:         ${results.total_pnl - results.total_fees:,.2f}",
-        f"",
+        "",
         f"Sharpe Ratio:    {results.sharpe_ratio:.2f}",
         f"Max Drawdown:    {results.max_drawdown:.1%}",
         f"Peak Equity:     ${results.peak_equity:,.2f}",

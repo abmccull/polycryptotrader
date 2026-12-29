@@ -63,7 +63,7 @@ class TestMicrostructureAnalyzer:
 
     def test_half_spread_empty_bids(self, analyzer):
         """Test half spread with empty bids."""
-        bids = []
+        bids: list[tuple[float, float]] = []
         asks = [(0.52, 100.0)]
 
         spread = analyzer.half_spread(bids, asks)
@@ -73,7 +73,7 @@ class TestMicrostructureAnalyzer:
     def test_half_spread_empty_asks(self, analyzer):
         """Test half spread with empty asks."""
         bids = [(0.50, 100.0)]
-        asks = []
+        asks: list[tuple[float, float]] = []
 
         spread = analyzer.half_spread(bids, asks)
 
@@ -128,7 +128,7 @@ class TestMicrostructureAnalyzer:
     def test_book_imbalance_all_bids(self, analyzer):
         """Test book imbalance with no asks."""
         bids = [(0.50, 100.0)] * 5
-        asks = []
+        asks: list[tuple[float, float]] = []
 
         imbalance = analyzer.book_imbalance(bids, asks, depth=5)
 
@@ -137,7 +137,7 @@ class TestMicrostructureAnalyzer:
 
     def test_book_imbalance_all_asks(self, analyzer):
         """Test book imbalance with no bids."""
-        bids = []
+        bids: list[tuple[float, float]] = []
         asks = [(0.52, 100.0)] * 5
 
         imbalance = analyzer.book_imbalance(bids, asks, depth=5)
@@ -147,8 +147,8 @@ class TestMicrostructureAnalyzer:
 
     def test_book_imbalance_no_volume(self, analyzer):
         """Test book imbalance with no volume."""
-        bids = []
-        asks = []
+        bids: list[tuple[float, float]] = []
+        asks: list[tuple[float, float]] = []
 
         imbalance = analyzer.book_imbalance(bids, asks, depth=5)
 
@@ -215,7 +215,7 @@ class TestMicrostructureAnalyzer:
 
     def test_market_impact_empty_book(self, analyzer):
         """Test market impact with empty book."""
-        asks = []
+        asks: list[tuple[float, float]] = []
 
         avg_price = analyzer.market_impact(100.0, asks)
 

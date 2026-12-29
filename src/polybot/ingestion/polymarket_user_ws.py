@@ -3,12 +3,14 @@
 import asyncio
 import json
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import websockets
+from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import WebSocketException
 
 from polybot.utils.logging import get_logger
+from polybot.utils.ws import ws_is_open
 
 logger = get_logger(__name__)
 
@@ -27,9 +29,7 @@ class PolymarketUserWS:
         api_key: str,
         api_secret: str,
         api_passphrase: str,
-        on_fill: Optional[
-            Callable[[str, str, Optional[float], Optional[float]], None]
-        ] = None,
+        on_fill: Callable[[str, str, float | None, float | None], None] | None = None,
     ):
         """
         Initialize Polymarket user WebSocket client.
@@ -44,24 +44,24 @@ class PolymarketUserWS:
         self.api_secret = api_secret
         self.api_passphrase = api_passphrase
         self.on_fill = on_fill
-        self._ws = None
+        self._ws: ClientConnection | None = None
         self._running = False
         self._reconnect_delay = self.INITIAL_BACKOFF_SECONDS
-        self.last_message_ts: Optional[float] = None
+        self.last_message_ts: float | None = None
         self._receive_count = 0
 
         logger.info("polymarket_user_ws_initialized")
 
-    def _build_auth_headers(self) -> dict:
+    def _build_auth_headers(self) -> dict[str, str]:
         """
         Build authentication headers for WebSocket connection.
 
         Returns:
             Dictionary of auth headers
         """
-        import hmac
-        import hashlib
         import base64
+        import hashlib
+        import hmac
 
         timestamp = str(int(time.time() * 1000))
 
@@ -100,7 +100,7 @@ class PolymarketUserWS:
 
                 async with websockets.connect(
                     self.WS_URL,
-                    extra_headers=headers,
+                    additional_headers=headers,
                     ping_interval=self.PING_INTERVAL,
                     ping_timeout=self.PING_TIMEOUT,
                 ) as ws:
@@ -136,6 +136,8 @@ class PolymarketUserWS:
 
     async def _message_loop(self) -> None:
         """Process incoming WebSocket messages."""
+        if self._ws is None:
+            return
         async for message in self._ws:
             try:
                 self.last_message_ts = time.time()
@@ -176,7 +178,7 @@ class PolymarketUserWS:
                     error_type=type(e).__name__,
                 )
 
-    async def _handle_order_filled(self, data: dict) -> None:
+    async def _handle_order_filled(self, data: dict[str, object]) -> None:
         """
         Handle order filled event.
 
@@ -191,28 +193,29 @@ class PolymarketUserWS:
         }
         """
         try:
-            order_id = data.get("order_id") or data.get("orderId")
-            if not order_id:
+            order_id_raw = data.get("order_id") or data.get("orderId")
+            if not order_id_raw:
                 logger.warning("polymarket_user_ws_fill_missing_order_id", data=data)
                 return
+            order_id = str(order_id_raw)
 
-            status = data.get("status", "FILLED")
+            status = str(data.get("status", "FILLED"))
 
             # Parse fill price and size
             fill_price = None
             fill_price_raw = data.get("fill_price") or data.get("fillPrice") or data.get("price")
             if fill_price_raw:
                 try:
-                    fill_price = float(fill_price_raw)
-                except ValueError:
+                    fill_price = float(fill_price_raw)  # type: ignore[arg-type]
+                except (TypeError, ValueError):
                     logger.warning("polymarket_user_ws_invalid_fill_price", value=fill_price_raw)
 
             fill_size = None
             fill_size_raw = data.get("fill_size") or data.get("fillSize") or data.get("size")
             if fill_size_raw:
                 try:
-                    fill_size = float(fill_size_raw)
-                except ValueError:
+                    fill_size = float(fill_size_raw)  # type: ignore[arg-type]
+                except (TypeError, ValueError):
                     logger.warning("polymarket_user_ws_invalid_fill_size", value=fill_size_raw)
 
             logger.info(
@@ -247,7 +250,7 @@ class PolymarketUserWS:
         logger.info("polymarket_user_ws_closing")
         self._running = False
 
-        if self._ws and not self._ws.closed:
+        if ws_is_open(self._ws) and self._ws is not None:
             await self._ws.close()
 
         logger.info(
@@ -255,7 +258,7 @@ class PolymarketUserWS:
             total_messages=self._receive_count,
         )
 
-    def get_latency_ms(self) -> Optional[float]:
+    def get_latency_ms(self) -> float | None:
         """
         Get time since last message received.
 
@@ -269,4 +272,4 @@ class PolymarketUserWS:
     @property
     def is_connected(self) -> bool:
         """Check if WebSocket is currently connected."""
-        return self._ws is not None and not self._ws.closed
+        return ws_is_open(self._ws)

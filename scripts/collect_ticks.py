@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 
 from polybot.config import load_settings
 from polybot.ingestion.binance_ws import BinanceWSClient
 from polybot.ingestion.price_buffer import PriceBuffer
-from polybot.storage.database import init_db, close_db
+from polybot.storage.database import close_db, init_db
 from polybot.storage.tick_store import TickStore
-from polybot.utils.logging import setup_logging, get_logger
+from polybot.utils.logging import get_logger, setup_logging
 
 log = get_logger("collect_ticks")
 

@@ -1,14 +1,10 @@
 """Tests for Phase 2 components."""
 
-import asyncio
 import time
-from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from polybot.ingestion.gamma_client import GammaClient
 from polybot.ingestion.price_buffer import PriceBuffer
-from polybot.market_sync.discovery import MarketDiscovery
 from polybot.market_sync.index_parser import (
     parse_direction,
     parse_settlement_source,
@@ -277,6 +273,7 @@ class TestMarketRegistry:
         registry.update_book("token_yes_1", bid=0.52, ask=0.54)
 
         retrieved = registry.get_by_event_id("event1")
+        assert retrieved is not None
         assert retrieved.best_bid_yes == 0.52
         assert retrieved.best_ask_yes == 0.54
 
@@ -318,6 +315,7 @@ class TestMarketRegistry:
         registry.update_state("event1", MarketState.SETTLING)
 
         retrieved = registry.get_by_event_id("event1")
+        assert retrieved is not None
         assert retrieved.state == MarketState.SETTLING
 
 
@@ -372,10 +370,14 @@ class TestActiveMarket:
         )
 
         market.update_book("token_yes_1", bid=0.52, ask=0.54)
-        assert abs(market.get_spread_yes() - 0.02) < 0.0001
+        spread_yes = market.get_spread_yes()
+        assert spread_yes is not None
+        assert abs(spread_yes - 0.02) < 0.0001
 
         market.update_book("token_no_1", bid=0.46, ask=0.48)
-        assert abs(market.get_spread_no() - 0.02) < 0.0001
+        spread_no = market.get_spread_no()
+        assert spread_no is not None
+        assert abs(spread_no - 0.02) < 0.0001
 
 
 if __name__ == "__main__":

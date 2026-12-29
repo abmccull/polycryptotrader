@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from polybot.storage.database import get_session
-from polybot.storage.models import Trade, PositionState
+from polybot.storage.models import PositionState, Trade
 from polybot.utils.logging import get_logger
 
 log = get_logger("trade_logger")

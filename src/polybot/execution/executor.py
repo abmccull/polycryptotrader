@@ -6,7 +6,6 @@ from typing import Any
 
 from py_clob_client.client import ClobClient
 from py_clob_client.clob_types import OrderArgs
-from py_clob_client.constants import POLYGON
 
 from polybot.config import Settings
 from polybot.execution.order_types import OrderType
@@ -130,7 +129,7 @@ class LiveExecutor:
                 order_id=response.get("orderID"),
                 status=response.get("status"),
             )
-            return response
+            return dict(response)
         except Exception as e:
             log.error(
                 "buy_order_failed",
@@ -201,7 +200,7 @@ class LiveExecutor:
                 order_id=response.get("orderID"),
                 status=response.get("status"),
             )
-            return response
+            return dict(response)
         except Exception as e:
             log.error(
                 "sell_order_failed",
@@ -226,7 +225,7 @@ class LiveExecutor:
 
         try:
             book = self.client.get_order_book(token_id)
-            return book
+            return dict(book) if book is not None else None
         except Exception as e:
             log.error("get_order_book_failed", token_id=token_id, error=str(e))
             return None

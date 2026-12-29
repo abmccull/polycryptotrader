@@ -1,7 +1,7 @@
 """REST client for Polymarket Gamma API."""
 
 import asyncio
-from typing import Optional
+from typing import Any
 
 import httpx
 
@@ -37,9 +37,9 @@ class GammaClient:
         self,
         method: str,
         path: str,
-        params: Optional[dict] = None,
-        json_data: Optional[dict] = None,
-    ) -> dict | list:
+        params: dict[str, Any] | None = None,
+        json_data: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | list[Any]:
         """
         Make HTTP request with exponential backoff retry.
 
@@ -96,7 +96,8 @@ class GammaClient:
                     path=path,
                     status=response.status_code,
                 )
-                return response.json()
+                payload: dict[str, Any] | list[Any] = response.json()
+                return payload
 
             except httpx.HTTPStatusError as e:
                 logger.error(
@@ -137,7 +138,7 @@ class GammaClient:
         query: str = "",
         closed: bool = False,
         limit: int = 100,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """
         Get markets from Gamma API.
 
@@ -179,7 +180,7 @@ class GammaClient:
             logger.error("gamma_get_markets_failed", error=str(e), exc_info=True)
             return []
 
-    async def get_market(self, condition_id: str) -> Optional[dict]:
+    async def get_market(self, condition_id: str) -> dict[str, Any] | None:
         """
         Get a specific market by condition ID.
 
@@ -195,7 +196,9 @@ class GammaClient:
                 f"/markets/{condition_id}",
             )
             logger.info("gamma_market_fetched", condition_id=condition_id)
-            return result
+            if isinstance(result, dict):
+                return result
+            return None
 
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 404:
@@ -211,7 +214,7 @@ class GammaClient:
             )
             return None
 
-    async def find_15min_crypto_markets(self, symbol: str = "BTC") -> list[dict]:
+    async def find_15min_crypto_markets(self, symbol: str = "BTC") -> list[dict[str, Any]]:
         """
         Find active 15-minute Above/Below crypto markets.
 
