@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -47,7 +47,7 @@ class TickStore:
                     price=price,
                     volume=volume,
                     timestamp_ms=ts_ms,
-                    created_at=datetime.utcnow(),
+                    created_at=datetime.now(UTC).replace(tzinfo=None),
                 )
                 for source, symbol, price, volume, ts_ms in ticks
             ]

@@ -1,7 +1,6 @@
 """15-minute window slug generation for Polymarket markets."""
 
 import time
-from typing import Optional
 
 
 def window_start_for_time(t: float) -> int:
@@ -64,7 +63,7 @@ def is_window_active(window_start: int, buffer_seconds: int = 0) -> bool:
     return window_start <= now < window_end
 
 
-def next_window_start(current_time: Optional[float] = None) -> int:
+def next_window_start(current_time: float | None = None) -> int:
     """
     Calculate the start time of the next 15-minute window.
 

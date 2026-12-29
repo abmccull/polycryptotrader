@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from polybot.config import Settings
 from polybot.models.probability import ProbabilityEngine
-from polybot.strategy.base import BaseStrategy, MarketState, Signal
+from polybot.strategy.base import BaseStrategy, BookSnapshot, MarketState, Signal
 from polybot.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -166,7 +166,7 @@ class ThresholdStrategy(BaseStrategy):
         strike: float,
         window_start: int,
         pi_true: float,
-        book: object,
+        book: BookSnapshot,
         sigma: float,
         time_to_expiry_s: float,
     ) -> Signal | None:
@@ -194,8 +194,9 @@ class ThresholdStrategy(BaseStrategy):
         market_ask = book.best_ask
         spread = book.spread
 
-        # Calculate total cost
-        total_cost = market_ask + self.fee_rate + spread
+        # Calculate total cost using the parabolic taker fee curve
+        taker_fee = market_ask * (1.0 - market_ask) * self.fee_rate
+        total_cost = market_ask + taker_fee + spread
 
         # Calculate expected value
         ev = pi_true - total_cost
@@ -245,7 +246,7 @@ class ThresholdStrategy(BaseStrategy):
         strike: float,
         window_start: int,
         pi_true: float,
-        book: object,
+        book: BookSnapshot,
         sigma: float,
         time_to_expiry_s: float,
     ) -> Signal | None:
@@ -280,8 +281,9 @@ class ThresholdStrategy(BaseStrategy):
         # Probability of NO occurring
         pi_no = 1.0 - pi_true
 
-        # Calculate total cost
-        total_cost = market_ask_no + self.fee_rate + spread
+        # Calculate total cost using the parabolic taker fee curve
+        taker_fee = market_ask_no * (1.0 - market_ask_no) * self.fee_rate
+        total_cost = market_ask_no + taker_fee + spread
 
         # Calculate expected value for buying NO
         ev = pi_no - total_cost

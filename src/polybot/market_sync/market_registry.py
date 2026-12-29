@@ -1,9 +1,9 @@
 """Active market state machine and registry."""
 
 import threading
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from polybot.utils.logging import get_logger
 
@@ -30,19 +30,19 @@ class ActiveMarket:
     token_id_yes: str  # Yes token ID
     token_id_no: str  # No token ID
     state: MarketState = MarketState.ACTIVE
-    best_bid_yes: Optional[float] = None
-    best_ask_yes: Optional[float] = None
-    best_bid_no: Optional[float] = None
-    best_ask_no: Optional[float] = None
-    last_updated: Optional[float] = None
+    best_bid_yes: float | None = None
+    best_ask_yes: float | None = None
+    best_bid_no: float | None = None
+    best_ask_no: float | None = None
+    last_updated: float | None = None
     question: str = ""  # Market question text
     direction: str = "above"  # "above" or "below"
 
     def update_book(
         self,
         token_id: str,
-        bid: Optional[float] = None,
-        ask: Optional[float] = None,
+        bid: float | None = None,
+        ask: float | None = None,
     ) -> None:
         """
         Update order book for this market.
@@ -52,8 +52,6 @@ class ActiveMarket:
             bid: Best bid price
             ask: Best ask price
         """
-        import time
-
         if token_id == self.token_id_yes:
             if bid is not None:
                 self.best_bid_yes = bid
@@ -75,29 +73,28 @@ class ActiveMarket:
     @property
     def time_to_expiry_s(self) -> float:
         """Seconds until this market's window expires."""
-        import time as _time
         expiry = self.window_start + 900
-        return max(0.0, expiry - _time.time())
+        return max(0.0, expiry - time.time())
 
-    def get_mid_price_yes(self) -> Optional[float]:
+    def get_mid_price_yes(self) -> float | None:
         """Calculate mid price for yes token."""
         if self.best_bid_yes is not None and self.best_ask_yes is not None:
             return (self.best_bid_yes + self.best_ask_yes) / 2
         return None
 
-    def get_mid_price_no(self) -> Optional[float]:
+    def get_mid_price_no(self) -> float | None:
         """Calculate mid price for no token."""
         if self.best_bid_no is not None and self.best_ask_no is not None:
             return (self.best_bid_no + self.best_ask_no) / 2
         return None
 
-    def get_spread_yes(self) -> Optional[float]:
+    def get_spread_yes(self) -> float | None:
         """Calculate spread for yes token."""
         if self.best_bid_yes is not None and self.best_ask_yes is not None:
             return self.best_ask_yes - self.best_bid_yes
         return None
 
-    def get_spread_no(self) -> Optional[float]:
+    def get_spread_no(self) -> float | None:
         """Calculate spread for no token."""
         if self.best_bid_no is not None and self.best_ask_no is not None:
             return self.best_ask_no - self.best_bid_no
@@ -107,7 +104,7 @@ class ActiveMarket:
 class MarketRegistry:
     """Thread-safe registry of active markets."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize market registry."""
         self._markets: dict[str, ActiveMarket] = {}
         self._token_to_event: dict[str, str] = {}
@@ -150,7 +147,7 @@ class MarketRegistry:
                 window_start=market.window_start,
             )
 
-    def retire(self, event_id: str) -> Optional[ActiveMarket]:
+    def retire(self, event_id: str) -> ActiveMarket | None:
         """
         Retire a market from the registry.
 
@@ -188,7 +185,7 @@ class MarketRegistry:
         with self._lock:
             return list(self._markets.values())
 
-    def get_by_event_id(self, event_id: str) -> Optional[ActiveMarket]:
+    def get_by_event_id(self, event_id: str) -> ActiveMarket | None:
         """
         Get market by event ID.
 
@@ -201,7 +198,7 @@ class MarketRegistry:
         with self._lock:
             return self._markets.get(event_id)
 
-    def get_by_token(self, token_id: str) -> Optional[ActiveMarket]:
+    def get_by_token(self, token_id: str) -> ActiveMarket | None:
         """
         Get market by token ID.
 
@@ -234,8 +231,8 @@ class MarketRegistry:
     def update_book(
         self,
         token_id: str,
-        bid: Optional[float] = None,
-        ask: Optional[float] = None,
+        bid: float | None = None,
+        ask: float | None = None,
     ) -> bool:
         """
         Update order book for a market by token ID.

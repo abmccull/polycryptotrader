@@ -1,9 +1,8 @@
 """Thread-safe ring buffer for storing price tick data."""
 
+import math
 import threading
 from collections import deque
-from typing import Optional
-import math
 
 from polybot.utils.logging import get_logger
 
@@ -20,7 +19,7 @@ class PriceBuffer:
         Args:
             maxlen: Maximum number of ticks to store
         """
-        self._buffer = deque(maxlen=maxlen)
+        self._buffer: deque[tuple[float, int]] = deque(maxlen=maxlen)
         self._lock = threading.Lock()
         self._maxlen = maxlen
         logger.info("price_buffer_initialized", maxlen=maxlen)
@@ -36,7 +35,7 @@ class PriceBuffer:
         with self._lock:
             self._buffer.append((price, timestamp_ms))
 
-    def get_last(self) -> Optional[tuple[float, int]]:
+    def get_last(self) -> tuple[float, int] | None:
         """
         Get the most recent price tick.
 
@@ -46,7 +45,8 @@ class PriceBuffer:
         with self._lock:
             if not self._buffer:
                 return None
-            return self._buffer[-1]
+            last = self._buffer[-1]
+            return (float(last[0]), int(last[1]))
 
     def get_prices(self, n: int) -> list[float]:
         """

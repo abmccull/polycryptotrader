@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import Any, TypeVar
 
 import yaml
 from dotenv import load_dotenv
+
+T = TypeVar("T")
+
+_LIVE_TRUE = {"1", "true", "yes"}
+
+
+def live_orders_allowed() -> bool:
+    """Return True only when an operator explicitly opts into live orders."""
+    return os.getenv("POLYBOT_ALLOW_LIVE", "").strip().lower() in _LIVE_TRUE
 
 
 @dataclass(frozen=True)
@@ -130,14 +140,14 @@ class Settings:
         return self.mode == "paper"
 
 
-def _build_sub(cls, data: dict | None):
+def _build_sub(cls: type[T], data: dict[str, Any] | None) -> T:
     """Build a frozen dataclass from a dict, ignoring unknown keys."""
     if data is None:
         return cls()
-    valid = {f.name for f in cls.__dataclass_fields__.values()}
-    filtered = {k: v for k, v in data.items() if k in valid}
+    valid = {f.name for f in fields(cls)}  # type: ignore[arg-type]
+    filtered: dict[str, Any] = {k: v for k, v in data.items() if k in valid}
     # Convert lists to tuples for frozen dataclass
-    for k, v in filtered.items():
+    for k, v in list(filtered.items()):
         if isinstance(v, list):
             filtered[k] = tuple(v)
     return cls(**filtered)

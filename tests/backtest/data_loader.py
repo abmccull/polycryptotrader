@@ -15,7 +15,7 @@ async def load_tick_data(
     start_date: str,
     end_date: str,
     symbol: str = "BTC",
-) -> list[dict]:
+) -> list[dict[str, object]]:
     """Load tick data from a SQLite tick store.
 
     Args:

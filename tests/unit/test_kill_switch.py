@@ -183,10 +183,11 @@ class TestKillSwitch:
         assert not kill_switch.binance_connected
         assert not kill_switch.polymarket_connected
 
-    def test_check_boundary_latency(self, kill_switch: KillSwitch) -> None:
+    def test_check_boundary_latency(self, kill_switch: KillSwitch, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test check at exact latency boundary."""
-        # Connect feeds at exactly max latency
-        now_ms = int(time.time() * 1000)
+        frozen_now = 1_700_000_000.000
+        monkeypatch.setattr(time, "time", lambda: frozen_now)
+        now_ms = int(frozen_now * 1000)
         kill_switch.update_binance_ts(now_ms - 500)  # Exactly 500ms
         kill_switch.update_polymarket_ts(now_ms - 500)
         kill_switch.update_drawdown(0.10)
@@ -195,6 +196,7 @@ class TestKillSwitch:
 
         # At exactly 500ms, should pass (not strictly greater)
         assert safe
+        assert reason == ""
 
     def test_check_boundary_drawdown(self, kill_switch: KillSwitch) -> None:
         """Test check at exact drawdown boundary."""

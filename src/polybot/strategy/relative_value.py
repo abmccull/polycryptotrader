@@ -8,7 +8,9 @@ higher strike for a risk-free spread.
 
 from __future__ import annotations
 
-from polybot.strategy.base import BaseStrategy, BookSnapshot, MarketState, Signal
+from typing import Any
+
+from polybot.strategy.base import BaseStrategy, MarketState, Signal
 from polybot.utils.logging import get_logger
 
 log = get_logger("strategy.relative_value")
@@ -25,7 +27,7 @@ class RelativeValueStrategy(BaseStrategy):
         signals: list[Signal] = []
 
         # Group active markets by symbol and window
-        groups: dict[tuple[str, int], list] = {}
+        groups: dict[tuple[str, int], list[Any]] = {}
         for mkt in state.active_markets:
             key = (mkt.symbol, mkt.window_start)
             groups.setdefault(key, []).append(mkt)

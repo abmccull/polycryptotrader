@@ -1,23 +1,23 @@
 # Multi-stage build for polybot
 FROM python:3.12-slim AS base
 
-# Install uv for fast dependency management
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+# Pin uv for reproducible image builds
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
 # Copy dependency files first for layer caching
-COPY pyproject.toml .python-version ./
+COPY pyproject.toml uv.lock .python-version ./
 
 # Install dependencies (cached layer)
-RUN uv sync --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project
 
 # Copy source code
 COPY src/ src/
 COPY config/ config/
 
 # Install the project itself
-RUN uv sync --no-dev
+RUN uv sync --frozen --no-dev
 
 # Runtime
 FROM python:3.12-slim AS runtime
@@ -35,6 +35,7 @@ RUN mkdir -p /app/data /app/logs
 
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
+ENV POLYBOT_MODE=paper
 
 # Default command
 CMD ["python", "-m", "polybot", "--config", "config/settings.yaml"]

@@ -16,7 +16,6 @@ def settings() -> Settings:
     return load_settings()
 
 
-@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_paper_executor_buy_sell(settings: Settings) -> None:
     """Test paper executor buy and sell operations."""

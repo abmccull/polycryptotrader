@@ -3,12 +3,14 @@
 import asyncio
 import json
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import websockets
+from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import WebSocketException
 
 from polybot.utils.logging import get_logger
+from polybot.utils.ws import ws_is_open
 
 logger = get_logger(__name__)
 
@@ -24,9 +26,7 @@ class PolymarketMarketWS:
 
     def __init__(
         self,
-        on_book_update: Optional[
-            Callable[[str, list[tuple[float, float]], list[tuple[float, float]]], None]
-        ] = None,
+        on_book_update: Callable[[str, list[tuple[float, float]], list[tuple[float, float]]], None] | None = None,
     ):
         """
         Initialize Polymarket market WebSocket client.
@@ -36,10 +36,10 @@ class PolymarketMarketWS:
                            bids/asks are lists of (price, size) tuples
         """
         self.on_book_update = on_book_update
-        self._ws = None
+        self._ws: ClientConnection | None = None
         self._running = False
         self._reconnect_delay = self.INITIAL_BACKOFF_SECONDS
-        self.last_message_ts: Optional[float] = None
+        self.last_message_ts: float | None = None
         self._subscribed_tokens: set[str] = set()
         self._receive_count = 0
 
@@ -52,7 +52,7 @@ class PolymarketMarketWS:
         Args:
             token_ids: List of token IDs to subscribe to
         """
-        if not self._ws or self._ws.closed:
+        if not ws_is_open(self._ws) or self._ws is None:
             logger.warning("polymarket_market_ws_not_connected_for_subscribe")
             # Store for later subscription when connected
             self._subscribed_tokens.update(token_ids)
@@ -83,7 +83,7 @@ class PolymarketMarketWS:
         Args:
             token_ids: List of token IDs to unsubscribe from
         """
-        if not self._ws or self._ws.closed:
+        if not ws_is_open(self._ws) or self._ws is None:
             logger.warning("polymarket_market_ws_not_connected_for_unsubscribe")
             return
 
@@ -159,6 +159,8 @@ class PolymarketMarketWS:
 
     async def _message_loop(self) -> None:
         """Process incoming WebSocket messages."""
+        if self._ws is None:
+            return
         async for message in self._ws:
             try:
                 self.last_message_ts = time.time()
@@ -192,7 +194,7 @@ class PolymarketMarketWS:
                     error_type=type(e).__name__,
                 )
 
-    async def _handle_book_update(self, data: dict) -> None:
+    async def _handle_book_update(self, data: dict[str, object]) -> None:
         """
         Handle order book update message.
 
@@ -205,31 +207,36 @@ class PolymarketMarketWS:
         }
         """
         try:
-            token_id = data.get("market")
-            if not token_id:
+            token_id_raw = data.get("market")
+            if not token_id_raw:
                 logger.warning("polymarket_market_ws_book_missing_market", data=data)
                 return
+            token_id = str(token_id_raw)
 
             # Parse bids and asks
             raw_bids = data.get("bids", [])
             raw_asks = data.get("asks", [])
+            if not isinstance(raw_bids, list):
+                raw_bids = []
+            if not isinstance(raw_asks, list):
+                raw_asks = []
 
-            bids = []
+            bids: list[tuple[float, float]] = []
             for bid in raw_bids:
                 try:
                     price = float(bid[0])
                     size = float(bid[1])
                     bids.append((price, size))
-                except (ValueError, IndexError) as e:
+                except (ValueError, IndexError, TypeError) as e:
                     logger.warning("polymarket_market_ws_invalid_bid", bid=bid, error=str(e))
 
-            asks = []
+            asks: list[tuple[float, float]] = []
             for ask in raw_asks:
                 try:
                     price = float(ask[0])
                     size = float(ask[1])
                     asks.append((price, size))
-                except (ValueError, IndexError) as e:
+                except (ValueError, IndexError, TypeError) as e:
                     logger.warning("polymarket_market_ws_invalid_ask", ask=ask, error=str(e))
 
             self._receive_count += 1
@@ -268,7 +275,7 @@ class PolymarketMarketWS:
         logger.info("polymarket_market_ws_closing")
         self._running = False
 
-        if self._ws and not self._ws.closed:
+        if ws_is_open(self._ws) and self._ws is not None:
             await self._ws.close()
 
         logger.info(
@@ -276,7 +283,7 @@ class PolymarketMarketWS:
             total_updates=self._receive_count,
         )
 
-    def get_latency_ms(self) -> Optional[float]:
+    def get_latency_ms(self) -> float | None:
         """
         Get time since last message received.
 
@@ -290,4 +297,4 @@ class PolymarketMarketWS:
     @property
     def is_connected(self) -> bool:
         """Check if WebSocket is currently connected."""
-        return self._ws is not None and not self._ws.closed
+        return ws_is_open(self._ws)

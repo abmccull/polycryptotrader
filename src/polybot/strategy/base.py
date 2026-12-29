@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -65,7 +66,7 @@ class MarketState:
 
     spot_prices: dict[str, float]           # {"BTC": 105000.0}
     books: dict[str, BookSnapshot]          # token_id -> BookSnapshot
-    active_markets: list                    # ActiveMarket objects (from market_sync)
+    active_markets: list[Any]               # ActiveMarket objects (from market_sync)
     sigma: dict[str, float]                 # {"BTC": 0.45}
     timestamp: float
 

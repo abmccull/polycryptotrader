@@ -147,7 +147,7 @@ class Redeemer:
             total_value_redeemed=total_value,
         )
 
-    def _is_settled_and_winning(self, position: dict) -> bool:
+    def _is_settled_and_winning(self, position: dict[str, object]) -> bool:
         """
         Check if a position is in a settled market and is winning.
 

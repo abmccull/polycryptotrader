@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from typing import Optional
+from typing import Any
 
 from polybot.ingestion.gamma_client import GammaClient
 from polybot.market_sync.index_parser import parse_direction, parse_strike, parse_symbol
@@ -20,7 +20,7 @@ class MarketDiscovery:
         self,
         gamma_client: GammaClient,
         registry: MarketRegistry,
-        symbols: Optional[list[str]] = None,
+        symbols: list[str] | None = None,
     ):
         """
         Initialize market discovery.
@@ -34,7 +34,7 @@ class MarketDiscovery:
         self.registry = registry
         self.symbols = symbols or ["BTC", "ETH"]
         self._running = False
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task[None] | None = None
         logger.info("market_discovery_initialized", symbols=self.symbols)
 
     async def scan(self) -> int:
@@ -82,8 +82,8 @@ class MarketDiscovery:
             return 0
 
     async def _process_market(
-        self, symbol: str, market_data: dict
-    ) -> Optional[ActiveMarket]:
+        self, symbol: str, market_data: dict[str, Any]
+    ) -> ActiveMarket | None:
         """
         Process a single market from Gamma API.
 

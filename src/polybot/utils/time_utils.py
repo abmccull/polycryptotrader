@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 WINDOW_SECONDS = 900  # 15 minutes
 
 
 def utc_now() -> datetime:
     """Current UTC time."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def utc_timestamp() -> float:
@@ -36,7 +36,7 @@ def seconds_to_expiry(window_start: int) -> float:
 
 def window_start_to_datetime(window_start: int) -> datetime:
     """Convert a window start timestamp to UTC datetime."""
-    return datetime.fromtimestamp(window_start, tz=timezone.utc)
+    return datetime.fromtimestamp(window_start, tz=UTC)
 
 
 def tau_annualized(seconds_remaining: float) -> float:

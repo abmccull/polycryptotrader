@@ -6,8 +6,12 @@ import asyncio
 import signal
 import time
 
-from polybot.config import Settings
-from polybot.execution.exit_manager import BookSnapshot as ExitBookSnapshot, ExitManager
+from sqlalchemy import select
+
+from polybot.config import Settings, live_orders_allowed
+from polybot.execution.executor import LiveExecutor
+from polybot.execution.exit_manager import BookSnapshot as ExitBookSnapshot
+from polybot.execution.exit_manager import ExitManager
 from polybot.execution.paper_executor import PaperExecutor
 from polybot.execution.redeemer import Redeemer
 from polybot.ingestion.binance_ws import BinanceWSClient
@@ -23,14 +27,16 @@ from polybot.models.probability import ProbabilityEngine
 from polybot.risk.kill_switch import KillSwitch
 from polybot.risk.portfolio import Portfolio
 from polybot.risk.settlement_buffer import SettlementBuffer
-from polybot.storage.database import get_session, init_db, close_db
+from polybot.storage.database import close_db, get_session, init_db
 from polybot.storage.models import PositionState, Trade
+from polybot.storage.tick_store import TickStore
 from polybot.storage.trade_logger import (
     create_position_state,
     record_trade,
     update_position_state,
 )
-from polybot.strategy.base import BookSnapshot, MarketState as StrategyMarketState
+from polybot.strategy.base import BookSnapshot, Signal
+from polybot.strategy.base import MarketState as StrategyMarketState
 from polybot.strategy.decision_engine import DecisionEngine
 from polybot.strategy.sizing import calculate_visible_depth, clamp_size, compute_kelly_size
 from polybot.strategy.threshold import ThresholdStrategy
@@ -61,13 +67,16 @@ class PolybotApp:
         self._start_time = 0.0
 
         # -- Data layer --
-        self.price_buffer = PriceBuffer(maxlen=10_000)
+        self.price_buffers: dict[str, PriceBuffer] = {}
+        for sym in settings.binance.symbols:
+            canonical = sym.replace("usdt", "").upper()
+            self.price_buffers[canonical] = PriceBuffer(maxlen=10_000)
         self.market_registry = MarketRegistry()
 
         # -- Ingestion --
         self.binance_ws = BinanceWSClient(
             symbols=list(settings.binance.symbols),
-            buffer=self.price_buffer,
+            buffers=self.price_buffers,
             on_tick=self._on_binance_tick,
         )
         self.polymarket_ws = PolymarketMarketWS(
@@ -114,7 +123,7 @@ class PolybotApp:
         self.redeemer = Redeemer(settings)
 
         # If live mode, we'll init the live executor in start()
-        self._live_executor = None
+        self._live_executor: LiveExecutor | None = None
 
         # -- Internal state --
         self._books: dict[str, BookSnapshot] = {}  # token_id -> strategy BookSnapshot
@@ -129,17 +138,17 @@ class PolybotApp:
         self._running = True
         self._start_time = time.monotonic()
 
-        # If live mode, init CLOB clients
+        # Live order placement is opt-in and fails closed. Default is paper/research.
         if not self.settings.is_paper:
-            try:
-                from polybot.execution.executor import LiveExecutor
-                self._live_executor = LiveExecutor(self.settings)
-                self._live_executor.init_client()
-                self.redeemer.init_client()
-                log.info("live_executor_initialized")
-            except Exception as e:
-                log.error("live_executor_init_failed", error=str(e))
-                log.info("falling_back_to_paper_mode")
+            if not live_orders_allowed():
+                raise RuntimeError(
+                    "Live mode is disabled. Use POLYBOT_MODE=paper for research. "
+                    "Set POLYBOT_ALLOW_LIVE=true only after an explicit review."
+                )
+            self._live_executor = LiveExecutor(self.settings)
+            self._live_executor.init_client()
+            self.redeemer.init_client()
+            log.info("live_executor_initialized")
 
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
@@ -191,15 +200,14 @@ class PolybotApp:
         # Queue tick for persistence
         self._tick_queue.append(("binance", canonical, price, None, timestamp_ms))
 
-        # Recursive GARCH update
+        # Recursive GARCH update using the previous tick for this symbol
         garch = self.garch.get(canonical)
-        if garch and garch.alpha != 0:
-            last = self.price_buffer.get_last()
-            if last:
-                prev_price = last[0]
-                if prev_price > 0:
-                    ret = (price / prev_price) - 1.0
-                    garch.recursive_update(ret)
+        buf = self.price_buffers.get(canonical)
+        if garch and garch.alpha != 0 and buf is not None:
+            prices = buf.get_prices(2)
+            if len(prices) == 2 and prices[0] > 0:
+                ret = (prices[1] / prices[0]) - 1.0
+                garch.recursive_update(ret)
 
     def _on_book_update(
         self,
@@ -301,9 +309,8 @@ class PolybotApp:
         try:
             # Query open positions from DB
             async with await get_session() as session:
-                from sqlalchemy import select
                 result = await session.execute(
-                    select(PositionState).where(PositionState.is_open == True)
+                    select(PositionState).where(PositionState.is_open.is_(True))
                 )
                 open_positions = list(result.scalars().all())
 
@@ -335,7 +342,7 @@ class PolybotApp:
             for action in actions:
                 try:
                     executor = self._live_executor or self.executor
-                    result = await executor.execute_sell(
+                    sell_result = await executor.execute_sell(
                         token_id=action.token_id,
                         price=action.price,
                         size=action.shares_to_sell,
@@ -353,8 +360,8 @@ class PolybotApp:
                         price=action.price,
                         size=action.shares_to_sell,
                         cost=action.price * action.shares_to_sell,
-                        order_id=result.get("order_id"),
-                        order_status=result.get("status", "FILLED"),
+                        order_id=sell_result.get("order_id"),
+                        order_status=sell_result.get("status", "FILLED"),
                         exit_reason=action.reason,
                         strategy_name="exit_manager",
                     )
@@ -362,26 +369,25 @@ class PolybotApp:
 
                     # Update position state
                     async with await get_session() as session:
-                        from sqlalchemy import select as sel
                         r = await session.execute(
-                            sel(PositionState).where(PositionState.id == action.position_id)
+                            select(PositionState).where(PositionState.id == action.position_id)
                         )
-                        pos = r.scalar_one_or_none()
-                        if pos:
-                            pos.shares_remaining -= action.shares_to_sell
+                        stored = r.scalar_one_or_none()
+                        if stored:
+                            stored.shares_remaining -= action.shares_to_sell
                             realized = action.price * action.shares_to_sell
-                            pos.total_realized += realized
-                            pos.cost_basis -= min(pos.cost_basis, realized)
+                            stored.total_realized += realized
+                            stored.cost_basis -= min(stored.cost_basis, realized)
 
                             if "house_money" in action.reason:
-                                pos.house_money_taken = True
+                                stored.house_money_taken = True
                             elif "partial_take_profit" in action.reason:
-                                pos.profit_taken = True
+                                stored.profit_taken = True
 
-                            if pos.shares_remaining <= 0:
-                                pos.is_open = False
+                            if stored.shares_remaining <= 0:
+                                stored.is_open = False
 
-                            await session.merge(pos)
+                            await session.merge(stored)
                             await session.commit()
 
                     log.info(
@@ -397,7 +403,7 @@ class PolybotApp:
         except Exception as e:
             log.error("evaluate_exits_error", error=str(e), exc_info=True)
 
-    async def _process_signal(self, sig, state: StrategyMarketState) -> None:
+    async def _process_signal(self, sig: Signal, state: StrategyMarketState) -> None:
         """Size, risk-gate, and execute a single entry signal."""
         try:
             # Settlement buffer check
@@ -564,8 +570,9 @@ class PolybotApp:
             try:
                 await asyncio.sleep(interval)
                 for symbol, estimator in self.garch.items():
-                    returns = self.price_buffer.get_returns(
-                        self.settings.volatility.garch_window
+                    buf = self.price_buffers.get(symbol)
+                    returns = (
+                        buf.get_returns(self.settings.volatility.garch_window) if buf else []
                     )
                     if len(returns) >= 100:
                         sigma = estimator.fit(returns)
@@ -626,7 +633,6 @@ class PolybotApp:
                     batch = self._tick_queue[:]
                     self._tick_queue.clear()
 
-                    from polybot.storage.tick_store import TickStore
                     store = TickStore()
                     count = await store.flush(batch)
                     log.debug("ticks_persisted", count=count)
@@ -643,9 +649,8 @@ class PolybotApp:
             try:
                 # Query open positions
                 async with await get_session() as session:
-                    from sqlalchemy import select
                     result = await session.execute(
-                        select(PositionState).where(PositionState.is_open == True)
+                        select(PositionState).where(PositionState.is_open.is_(True))
                     )
                     open_positions = list(result.scalars().all())
 

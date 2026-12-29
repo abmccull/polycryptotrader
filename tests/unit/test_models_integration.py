@@ -140,7 +140,6 @@ class TestModelsIntegration:
 
     def test_fee_adjusted_edge_calculation(self, settings):
         """Test calculating edge after fees."""
-        prob_engine = ProbabilityEngine()
         fee_calc = FeeCalculator(
             fee_rate=settings.fees.fee_rate,
             maker_rebate_rate=settings.fees.maker_rebate_rate,
@@ -149,7 +148,6 @@ class TestModelsIntegration:
         # Simple case: 60% true prob, 50% market price
         true_prob = 0.60
         market_price = 0.50
-        sigma = 0.50
 
         # Calculate net EV
         net_ev = fee_calc.net_ev(true_prob, market_price)

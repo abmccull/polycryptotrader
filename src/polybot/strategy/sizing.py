@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import math
-
+from polybot.strategy.base import BookSnapshot
 from polybot.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,8 +38,9 @@ def compute_kelly_size(
     Returns:
         Position size in dollars (can be 0 if no edge)
     """
-    # Adjust market price for fees
-    effective_price = market_price + fee_rate
+    # Adjust market price for the Polymarket taker fee curve: p*(1-p)*fee_rate
+    taker_fee = market_price * (1.0 - market_price) * fee_rate
+    effective_price = market_price + taker_fee
 
     # Handle edge cases
     if effective_price >= 1.0:
@@ -191,7 +191,7 @@ def clamp_size(
 
 
 def calculate_visible_depth(
-    book_snapshot: object,
+    book_snapshot: BookSnapshot,
     side: str,
 ) -> float:
     """
@@ -211,7 +211,7 @@ def calculate_visible_depth(
         orders = book_snapshot.bids
 
     # Sum up visible liquidity: price * size for each level
-    depth = sum(price * size for price, size in orders)
+    depth = float(sum(price * size for price, size in orders))
 
     logger.debug(
         "visible_depth_calculated",

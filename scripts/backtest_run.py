@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 
-from polybot.utils.logging import setup_logging, get_logger
+from polybot.utils.logging import get_logger, setup_logging
 
 log = get_logger("backtest")
 
@@ -13,9 +13,10 @@ log = get_logger("backtest")
 async def main(args: argparse.Namespace) -> None:
     setup_logging("INFO")
 
-    from polybot.tests.backtest.runner import BacktestRunner
-    from polybot.tests.backtest.data_loader import load_tick_data
-    from polybot.tests.backtest.report import generate_report
+    from tests.backtest.data_loader import load_tick_data
+    from tests.backtest.report import generate_report
+    from tests.backtest.runner import BacktestRunner
+
     from polybot.config import load_settings
 
     settings = load_settings(args.config)

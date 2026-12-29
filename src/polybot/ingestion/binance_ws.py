@@ -3,13 +3,15 @@
 import asyncio
 import json
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import websockets
+from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import WebSocketException
 
 from polybot.ingestion.price_buffer import PriceBuffer
 from polybot.utils.logging import get_logger
+from polybot.utils.ws import ws_is_closed, ws_is_open
 
 logger = get_logger(__name__)
 
@@ -24,24 +26,27 @@ class BinanceWSClient:
     def __init__(
         self,
         symbols: list[str],
-        buffer: PriceBuffer,
-        on_tick: Optional[Callable[[str, float, int], None]] = None,
+        buffer: PriceBuffer | None = None,
+        on_tick: Callable[[str, float, int], None] | None = None,
+        buffers: dict[str, PriceBuffer] | None = None,
     ):
         """
         Initialize Binance WebSocket client.
 
         Args:
             symbols: List of trading symbols (e.g., ["btcusdt", "ethusdt"])
-            buffer: PriceBuffer instance to push tick data
+            buffer: Optional shared PriceBuffer (legacy single-buffer mode)
             on_tick: Optional callback(symbol, price, timestamp_ms) for each tick
+            buffers: Optional per-symbol buffers keyed by canonical symbol (BTC, ETH)
         """
         self.symbols = [s.lower() for s in symbols]
         self.buffer = buffer
+        self.buffers = buffers or {}
         self.on_tick = on_tick
-        self._ws = None
+        self._ws: ClientConnection | None = None
         self._running = False
         self._reconnect_delay = self.INITIAL_BACKOFF_SECONDS
-        self.last_message_ts: Optional[float] = None
+        self.last_message_ts: float | None = None
         self._receive_count = 0
 
         logger.info("binance_ws_client_initialized", symbols=self.symbols)
@@ -104,6 +109,8 @@ class BinanceWSClient:
 
     async def _message_loop(self) -> None:
         """Process incoming WebSocket messages."""
+        if self._ws is None:
+            return
         async for message in self._ws:
             try:
                 self.last_message_ts = time.time()
@@ -122,8 +129,11 @@ class BinanceWSClient:
                     price = float(trade_data["p"])
                     timestamp_ms = trade_data["T"]
 
-                    # Push to buffer
-                    self.buffer.push(price, timestamp_ms)
+                    # Push to the matching per-symbol buffer when available
+                    canonical = str(symbol).replace("USDT", "").upper()
+                    target = self.buffers.get(canonical) or self.buffer
+                    if target is not None:
+                        target.push(price, timestamp_ms)
                     self._receive_count += 1
 
                     # Call optional callback
@@ -166,12 +176,12 @@ class BinanceWSClient:
         logger.info("binance_ws_client_closing")
         self._running = False
 
-        if self._ws and not self._ws.closed:
+        if ws_is_open(self._ws) and self._ws is not None:
             await self._ws.close()
 
         logger.info("binance_ws_client_closed", total_ticks=self._receive_count)
 
-    def get_latency_ms(self) -> Optional[float]:
+    def get_latency_ms(self) -> float | None:
         """
         Get time since last message received.
 
@@ -185,4 +195,4 @@ class BinanceWSClient:
     @property
     def is_connected(self) -> bool:
         """Check if WebSocket is currently connected."""
-        return self._ws is not None and not self._ws.closed
+        return ws_is_open(self._ws) and not ws_is_closed(self._ws)

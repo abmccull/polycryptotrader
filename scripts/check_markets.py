@@ -6,7 +6,7 @@ import asyncio
 
 from polybot.config import load_settings
 from polybot.ingestion.gamma_client import GammaClient
-from polybot.utils.logging import setup_logging, get_logger
+from polybot.utils.logging import get_logger, setup_logging
 
 log = get_logger("check_markets")
 
@@ -15,7 +15,7 @@ async def main() -> None:
     setup_logging("INFO")
     settings = load_settings("config/settings.yaml")
 
-    client = GammaClient(base_url=settings.polymarket.gamma_host)
+    client = GammaClient(settings)
 
     try:
         for symbol in ["BTC", "ETH"]:
